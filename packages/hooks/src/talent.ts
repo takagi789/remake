@@ -1,3 +1,4 @@
+
 import { useState, useCallback } from 'react'
 import { atom, useAtom, useAtomValue, useSetAtom } from 'jotai'
 import { useConfig, useProfile, useSetStep, Step } from '.'
@@ -22,6 +23,7 @@ export const usePicked = () => {
     if (!picked) throw new Error('No talents picked')
     return picked
 }
+
 export const useReplaced = () => {
     const replaced = useAtomValue(replacedAtom)
     if (!replaced) throw new Error('No talents replaced')
@@ -44,45 +46,55 @@ export type PickNe = { type: 'ne'; talent?: never }
 export type PickEx = { type: 'ex'; talent: Talent['id'] }
 export type PickerResult = PickOk | PickNe | PickEx
 
-export const useTalentPicker = () => {
+export const useTalentPicker = (freeMode = false) => {
     const { max } = useConfig()
     const [picked, setPicked] = useAtom(pickedAtom)
+
     const picker = useCallback(
         (talent: Talent['id']): PickerResult => {
-            if (!picked) {
-                setPicked(new Set([talent]))
-                return { type: 'ok' }
-            }
             if (picked.has(talent)) {
                 const next = new Set(picked)
                 next.delete(talent)
                 setPicked(next)
                 return { type: 'ok' }
             }
-            if (picked.size >= max) return { type: 'ne' }
-            const e = exclude(talent, picked)
-            if (e) return { type: 'ex', talent: e }
-            const next = new Set([...picked, talent])
-            setPicked(next)
+
+            if (!freeMode && picked.size >= max) {
+                return { type: 'ne' }
+            }
+
+            const excluded = exclude(talent, picked)
+            if (excluded) return { type: 'ex', talent: excluded }
+
+            setPicked(new Set([...picked, talent]))
             return { type: 'ok' }
         },
-        [max, picked, setPicked],
+        [freeMode, max, picked, setPicked],
     )
+
     return [picked, picker] as const
 }
 
-export const useSubmitIsEnable = () => {
+export const useSubmitIsEnable = (freeMode = false) => {
     const { max, min } = useConfig()
     const picked = useAtomValue(pickedAtom)
-    const enabled = picked.size >= min && picked.size <= max
-    return { min, max, enabled } as const
+    const enabled = freeMode
+        ? picked.size > 0
+        : picked.size >= min && picked.size <= max
+
+    return {
+        min: freeMode ? 1 : min,
+        max: freeMode ? Infinity : max,
+        enabled,
+    } as const
 }
 
-export const useTalentSubmit = () => {
+export const useTalentSubmit = (freeMode = false) => {
     const picked = useAtomValue(pickedAtom)
     const setReplaced = useSetAtom(replacedAtom)
-    const { enabled } = useSubmitIsEnable()
+    const { enabled } = useSubmitIsEnable(freeMode)
     const setStep = useSetStep()
+
     return useCallback(
         (rng?: RNG) => {
             if (!enabled) throw new Error('Not enough talents picked')
