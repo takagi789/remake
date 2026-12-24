@@ -1,3 +1,4 @@
+
 import { useState } from 'react'
 import { useAllocator, usePointRandomizer, useLeftPoints } from '@remake/hooks'
 import { usePicked, useReplaced, useStart, useIsClassic } from '@remake/hooks'
@@ -6,6 +7,7 @@ import { properties } from '@remake/data/etc/display'
 import { keys } from '@remake/vitex'
 import { judgeGradeByValue } from '@/config'
 import { talents } from '@remake/data'
+import { getFreeModeSettings } from '@/config/freeMode'
 import { toastAchvs, toastMsg } from '@/toast'
 import Replaced from '@/components/Replaced'
 import './Alloc.css'
@@ -22,6 +24,7 @@ function AllocInput(props: AllocInputProps) {
             <input
                 className="font-mono"
                 type="number"
+                min="0"
                 value={props.point}
                 onChange={e => props.onChange(Number(e.target.value))}
             />
@@ -54,22 +57,32 @@ function PointsDetail({ base, source, fixed }: PointsDetailProps) {
 }
 
 export function Alloc() {
+    const unlimitedPoints = getFreeModeSettings().unlimitedPoints
     const isClassic = useIsClassic()
     const picked = usePicked()
+
     const {
         talents: { chains },
         additionalPoints: { source },
     } = useReplaced()
+
     const { base, left } = useLeftPoints()
-    const [{ alloc, final, base: ba }, allocator] = useAllocator()
+    const [{ alloc, final, base: ba }, allocator] =
+        useAllocator(unlimitedPoints)
+
     const random = usePointRandomizer()
     const start = useStart()
     const [showDetail, setShowDetail] = useState(false)
+
     const handleNext = () => {
-        if (left != 0) return toastMsg('还有剩余点数未分配', 'alloc-toast')
+        if (!unlimitedPoints && left != 0) {
+            return toastMsg('还有剩余点数未分配', 'alloc-toast')
+        }
+
         const achievements = start()
         toastAchvs(achievements)
     }
+
     return (
         <div className="screen point-allocation">
             <ul className="talent-list">
@@ -79,6 +92,7 @@ export function Alloc() {
                     </li>
                 ))}
             </ul>
+
             <ul className={`alloc ${isClassic ? 'classic' : 'modify'}`}>
                 <li className={`left left-${left}`}>
                     <span className="name">剩余点数</span>
@@ -86,7 +100,7 @@ export function Alloc() {
                         className="font-mono"
                         onClick={() => setShowDetail(!showDetail)}
                     >
-                        {left}
+                        {unlimitedPoints ? '∞' : left}
                     </button>
                     {showDetail && (
                         <PointsDetail
@@ -96,6 +110,7 @@ export function Alloc() {
                         />
                     )}
                 </li>
+
                 {keys(alloc).map(key => (
                     <li
                         key={key}
@@ -107,9 +122,11 @@ export function Alloc() {
                                 <span className="font-mono">[{ba[key]}]</span>
                             )}
                         </span>
+
                         {!isClassic && (
                             <span className="font-mono">{final[key]}</span>
                         )}
+
                         <AllocInput
                             point={alloc[key]}
                             onChange={value => allocator(key, value)}
@@ -117,12 +134,16 @@ export function Alloc() {
                     </li>
                 ))}
             </ul>
+
             <div className="controls">
                 <button className="secondary" onClick={() => random()}>
                     随机分配
                 </button>
+
                 <button
-                    className={left ? 'error' : 'primary'}
+                    className={
+                        unlimitedPoints || !left ? 'primary' : 'error'
+                    }
                     onClick={handleNext}
                 >
                     开始新人生
@@ -131,4 +152,5 @@ export function Alloc() {
         </div>
     )
 }
+
 export default Alloc
