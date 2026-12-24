@@ -17,3 +17,4 @@ Runtime: `bun`
 pnpm build:data
 pnpm dev
 ```
+Trigger website deployment
