@@ -1,26 +1,33 @@
+
 import { useTalentPuller, useTalentPicker } from '@remake/hooks'
 import { useTalentSubmit, useSubmitIsEnable } from '@remake/hooks'
+import { talents } from '@remake/data'
 import { PullCount, dev } from '@/config'
+import { getFreeModeSettings } from '@/config/freeMode'
 import { toastMsg } from '@/toast'
 import Talent from '@/components/Talent'
 import './Pick.css'
 
 export function Pick() {
+    const freeTalent = getFreeModeSettings().freeTalent
+
     const [pulled, puller] = useTalentPuller()
-    const [talents, picker] = useTalentPicker()
-    const { enabled, min, max } = useSubmitIsEnable()
-    const submit = useTalentSubmit()
+    const [selected, picker] = useTalentPicker(freeTalent)
+    const { enabled, min, max } = useSubmitIsEnable(freeTalent)
+    const submit = useTalentSubmit(freeTalent)
 
     const msg = enabled
         ? '下一步'
-        : `请选取 ${min == max ? min : `${min}~${max}`} 个天赋`
+        : freeTalent
+            ? '请至少选择 1 个天赋'
+            : `请选取 ${min == max ? min : `${min}~${max}`} 个天赋`
 
     const handleSubmit = () => {
         if (enabled) return submit()
         toastMsg(msg, 'pick-toast')
     }
 
-    if (!pulled)
+    if (!freeTalent && !pulled)
         return (
             <div className="screen talent-pick">
                 <button
@@ -32,16 +39,18 @@ export function Pick() {
             </div>
         )
 
-    const ps = dev.locked
-        ? Array.from(new Set([...dev.locked, ...pulled]))
-        : pulled
+    const ps = freeTalent
+        ? Array.from(talents.keys())
+        : dev.locked
+            ? Array.from(new Set([...dev.locked, ...pulled!]))
+            : pulled!
 
     return (
         <div className="screen talent-pick">
             <ul className="talent-list">
                 {ps.map(id => (
                     <li key={id} onClick={() => picker(id)}>
-                        <Talent id={id} selected={talents.has(id)} />
+                        <Talent id={id} selected={selected.has(id)} />
                     </li>
                 ))}
             </ul>
@@ -54,4 +63,5 @@ export function Pick() {
         </div>
     )
 }
+
 export default Pick
