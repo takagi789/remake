@@ -31,4 +31,32 @@
             > button { flex: 1 0; }
         }
     }
-}
+    > .free-mode {
+        display: flex;
+        flex-direction: column;
+        gap: 0.8rem;
+        width: min(90vw, 24rem);
+        padding: 1rem;
+        border: 1px solid currentColor;
+        border-radius: 0.75rem;
+        box-sizing: border-box;
+
+        h3 {
+            margin: 0;
+            text-align: center;
+        }
+
+        label {
+            display: flex;
+            align-items: center;
+            gap: 0.7rem;
+            min-height: 2.5rem;
+            cursor: pointer;
+
+            input {
+                width: 1.2rem;
+                height: 1.2rem;
+                flex-shrink: 0;
+            }
+        }
+    }}

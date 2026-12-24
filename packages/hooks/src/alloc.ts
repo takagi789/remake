@@ -1,3 +1,4 @@
+
 import { useCallback } from 'react'
 import { atom, useAtomValue, useSetAtom } from 'jotai'
 import { useConfig, useReplaced, useIsClassic } from '.'
@@ -6,12 +7,14 @@ import { keys, shuffle, zoneFit, random } from '@remake/vitex'
 import type { RNG } from '@remake/vitex'
 
 export type UserAllocation = Omit<Allocation, 'spirit'>
+
 const init: UserAllocation = {
     charm: 0,
     intelligence: 0,
     strength: 0,
     money: 0,
 }
+
 export const baseAllocAtom = atom<UserAllocation>({ ...init })
 export const allocAtom = atom<UserAllocation>({ ...init })
 
@@ -26,7 +29,9 @@ export const useAllocReset = () => {
         setAlloc({ ...init })
     }, [setBaseAlloc, setAlloc])
 }
+
 export const useBaseAlloc = () => useAtomValue(baseAllocAtom)
+
 export const useAlloc = () => {
     const base = useAtomValue(baseAllocAtom)
     const alloc = useAtomValue(allocAtom)
@@ -38,6 +43,7 @@ export const useAlloc = () => {
     }
     return { base, alloc, final }
 }
+
 export const usePoints = () => {
     const isClassic = useIsClassic()
     const { additionalPoints } = useReplaced()
@@ -69,34 +75,47 @@ export const useAllocBefore = () => {
     return { total, limit, isPositive, isClassic }
 }
 
-export const useAllocator = () => {
+export const useAllocator = (unlimited = false) => {
     const { total, limit } = useAllocBefore()
-    const alloc = useAlloc()
     const setAlloc = useSetAtom(allocAtom)
+
     const allocator = useCallback(
         (key: keyof UserAllocation, value: number) => {
             setAlloc(prev => {
                 const last = prev[key]
+
+                if (unlimited) {
+                    const final = Number.isFinite(value)
+                        ? Math.max(0, Math.floor(value))
+                        : 0
+                    if (last === final) return prev
+                    return { ...prev, [key]: final }
+                }
+
                 const left = total - alloced(prev) + last
                 const max = zoneFit(left, [0, limit])
                 const final = zoneFit(value, [0, max])
+
                 if (last === final) return prev
                 return { ...prev, [key]: final }
             })
         },
-        [limit, total, setAlloc],
+        [unlimited, limit, total, setAlloc],
     )
-    return [alloc, allocator] as const
+
+    return [useAlloc(), allocator] as const
 }
 
 export const usePointRandomizer = () => {
     const { total, limit } = useAllocBefore()
     const setAlloc = useSetAtom(allocAtom)
+
     return useCallback(
         (rng?: RNG) => {
             const suffled = shuffle(keys(init), rng)
             let left = total
             const alloc = { ...init }
+
             while (suffled.length) {
                 const key = suffled.pop()!
                 const n = suffled.length
@@ -106,6 +125,7 @@ export const usePointRandomizer = () => {
                 alloc[key] = value
                 left -= value
             }
+
             setAlloc(alloc)
         },
         [total, limit, setAlloc],
